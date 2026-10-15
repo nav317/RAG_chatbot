@@ -7,31 +7,31 @@ An enterprise-grade local research automation pipeline built using Python, FastA
 
 ## Architecture Overview
 
-[ FastAPI Endpoint / Trigger ] 
-       │
-       ▼
-[ Caching Layer (In-Memory TTLCache) ] ──(Hit)──► [ Return Cached Summary ]
-       │
-      (Miss)
-       ▼
-[ Research Agent (LangGraph / LangChain) ]
-       ├── Web Search (Tavily Search API)
-       └── Local Ollama API (Llama 3.2 / Mistral / Qwen)
-       │
-       ├─► LangSmith Dashboard (Observability & Tracing)
-       │
-       ▼
-[ Email Dispatcher (SMTP / SendGrid) ] ──► [ User Inbox ]
+       [ FastAPI Endpoint / Trigger ] 
+              │
+              ▼
+       [ Caching Layer (In-Memory TTLCache) ] ──(Hit)──► [ Return Cached Summary ]
+              │
+             (Miss)
+              ▼
+       [ Research Agent (LangGraph / LangChain) ]
+              ├── Web Search (Tavily Search API)
+              └── Local Ollama API (Llama 3.2 / Mistral / Qwen)
+              │
+              ├─► LangSmith Dashboard (Observability & Tracing)
+              │
+              ▼
+       [ Email Dispatcher (SMTP / SendGrid) ] ──► [ User Inbox ]
 
 
 ## Directory Structure
 
-research-agent-service/
-├── .env.example
-├── requirements.txt
-├── agent.py
-├── main.py
-└── README.md
+       research-agent-service/
+       ├── .env.example
+       ├── requirements.txt
+       ├── agent.py
+       ├── main.py
+       └── README.md
 
 
 ## 🛠️ Prerequisites
