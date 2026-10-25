@@ -1,93 +1,86 @@
-import os
-import smtplib
-from email.mime.multipart import MIMEMultipart
-from email.mime.text import MIMEText
-from tenacity import retry, stop_after_attempt, wait_exponential, retry_if_exception_type
 from langchain_ollama import ChatOllama
 from langchain_core.prompts import ChatPromptTemplate
-from langchain_core.output_parsers import StrOutputParser
 
-# Ensure environment variables for LangSmith are respected
-os.environ["LANGSMITH_TRACING"] = os.getenv("LANGSMITH_TRACING", "true")
-os.environ["LANGSMITH_ENDPOINT"] = os.getenv("LANGSMITH_ENDPOINT", "https://api.smith.langchain.com")
-if os.getenv("LANGSMITH_API_KEY"):
-    os.environ["LANGSMITH_API_KEY"] = os.getenv("LANGSMITH_API_KEY")
-os.environ["LANGSMITH_PROJECT"] = os.getenv("LANGSMITH_PROJECT", "research-agent-prod")
+import chromadb
+from langchain_community.document_loaders import PyPDFLoader, TextLoader
+from langchain_text_splitters import RecursiveCharacterTextSplitter
 
-class ResearchAgent:
-    def __init__(self):
-        self.ollama_base_url = os.getenv("OLLAMA_BASE_URL", "http://localhost:11434")
-        self.model_name = os.getenv("OLLAMA_MODEL", "llama3.2:1b")  # Updated default
-        
-        self.llm = ChatOllama(
-            base_url=self.ollama_base_url,
-            model=self.model_name,
-            temperature=0.3,
-            validate_model_on_init=True
-        )
-        # ... rest of your code
-        
-        self.prompt = ChatPromptTemplate.from_messages([
-            ("system", "You are an expert autonomous research analyst. Provide a comprehensive, well-structured executive daily summary on the requested topic, highlighting key trends, insights, and takeaways."),
-            ("user", "Conduct research and generate a daily briefing summary on the following topic or trend: {topic}")
-        ])
-        
-        self.chain = self.prompt | self.llm | StrOutputParser()
+import os
+from dotenv import load_dotenv
 
-    @retry(
-        stop=stop_after_attempt(3),
-        wait=wait_exponential(multiplier=1, min=2, max=10),
-        retry=retry_if_exception_type(Exception),
-        reraise=True
+from langchain_chroma import Chroma
+from langchain_huggingface import HuggingFaceEmbeddings
+
+load_dotenv('keys.env')
+
+#langsmith.py
+#chatbot_rag.py
+
+# 1. Initialize the embeddings model
+embeddings = HuggingFaceEmbeddings(
+    model_name="sentence-transformers/all-MiniLM-L6-v2"
+)
+
+
+# Ensure variables are loaded
+os.environ["LANGSMITH_TRACING"] = os.getenv('LANGSMITH_TRACING', 'true')
+
+# Initialize Ollama model
+llm = ChatOllama(model="llama3.2:1b", temperature=0.7)
+
+# 1. Load the PDF file
+
+loader = PyPDFLoader("margin-tnc-trading.pdf")  # Replace with your file path
+pdf_document = loader.load()
+
+text_splitter = RecursiveCharacterTextSplitter(
+    chunk_size=1000,  # Maximum number of characters per chunk
+    chunk_overlap=200,  # Overlap between consecutive chunks to preserve context
+    separators=["\n\n", "\n", " ", ""],
+)
+
+# Split the loaded PDF documents into chunks
+chunks = text_splitter.split_documents(pdf_document)
+
+chroma_client = chromadb.Client()
+
+# 1. Create and automatically save to disk
+vector_store = Chroma.from_documents(
+    documents=chunks,
+    embedding=embeddings,
+    persist_directory="./chroma_db"  # Directory path where SQLite files are saved
+)
+
+
+# switch \`create_collection\` to \`get_or_create_collection\` to avoid creating a new collection every time
+collection = chroma_client.get_or_create_collection(name="my_collection")
+
+# switch \`add\` to \`upsert\` to avoid adding the same documents every time
+collection.upsert(
+    documents=[chunk.page_content for chunk in chunks],
+    ids=[f"id{i}" for i, chunk in enumerate(chunks, start=1)]
+)
+
+
+
+
+def chat(user_input):
+
+    results = collection.query(
+        query_texts=[user_input],  # Chroma will embed this for you
+        n_results=3,  # how many results to return
+        # where=metadata_filter
     )
-    def run_research(self, topic: str) -> str:
-        """Executes the research chain with built-in exponential backoff retries."""
-        try:
-            summary = self.chain.invoke({"topic": topic})
-            return summary
-        except Exception as e:
-            raise RuntimeError(f"LLM Generation failed: {str(e)}")
 
-    @retry(
-        stop=stop_after_attempt(3),
-        wait=wait_exponential(multiplier=1, min=2, max=5),
-        retry=retry_if_exception_type(Exception),
-        reraise=True
-    )
-    def send_email_summary(self, topic: str, content: str):
-        """Sends the generated summary via SMTP email."""
-        smtp_server = os.getenv("SMTP_SERVER", "smtp.gmail.com")
-        smtp_port = int(os.getenv("SMTP_PORT", 587))
-        smtp_user = os.getenv("SMTP_USER")
-        smtp_password = os.getenv("SMTP_PASSWORD")
-        recipient = os.getenv("EMAIL_RECIPIENT")
+    data = str(results['documents'][0])
 
-        if not smtp_user or not smtp_password or not recipient:
-            raise ValueError("SMTP credentials or recipient email are not fully configured.")
+    user_prompt = f"Context:\n{data}\n\nQuestion: {user_input}"
 
-        msg = MIMEMultipart()
-        msg["From"] = smtp_user
-        msg["To"] = recipient
-        msg["Subject"] = f"Daily Research Briefing: {topic}"
 
-        html_content = f"""
-        <html>
-          <body>
-            <h2>Automated Research Briefing</h2>
-            <p><strong>Topic:</strong> {topic}</p>
-            <hr>
-            <div>{content.replace(chr(10), '<br>')}</div>
-            <hr>
-            <p><small>Generated locally via Ollama ({self.model_name}) and monitored via LangSmith.</small></p>
-          </body>
-        </html>
-        """
-        msg.attach(MIMEText(html_content, "html"))
+    try:
+        res1 = llm.invoke(user_prompt)
+    except Exception as e:
+        print(e)
+    return res1.content
 
-        with smtplib.SMTP(smtp_server, smtp_port) as server:
-            server.starttls()
-            server.login(smtp_user, smtp_password)
-            server.sendmail(smtp_user, recipient, msg.as_string())
-			
-			
-			
+
