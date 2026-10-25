@@ -18,10 +18,7 @@ An enterprise-grade local research automation pipeline built using Python, FastA
               ├── Web Search (Tavily Search API)
               └── Local Ollama API (Llama 3.2 / Mistral / Qwen)
               │
-              ├─► LangSmith Dashboard (Observability & Tracing)
-              │
-              ▼
-       [ Email Dispatcher (SMTP / SendGrid) ] ──► [ User Inbox ]
+              └── LangSmith Dashboard (Observability & Tracing)
 
 
 ## Directory Structure
