@@ -30,10 +30,8 @@ An RAG_chatbot service built using Python, FastAPI, Ollama, and LangSmith.
 
 ## Key Components
 1. **FastAPI Layer**: Exposes robust asynchronous endpoints with global error handlers.
-2. **Caching**: Uses `cachetools` TTLCache to store recent topic briefs for 1 hour, saving local compute time.
-3. **Resilience**: `tenacity` retry decorators handle intermittent Ollama engine timeouts or SMTP connection drops with exponential backoff.
-4. **Observability**: Fully integrated with **LangSmith** to track token counts, latencies, model outputs, and debugging traces.
-5. **Local LLM Engine**: Powered by **Ollama** running private open-weight models (`llama3.2`).
+2. **Observability**: Fully integrated with **LangSmith** to track token counts, latencies, model outputs, and debugging traces.
+3. **Local LLM Engine**: Powered by **Ollama** running private open-weight models .
 
 ---
 
