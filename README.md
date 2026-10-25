@@ -10,12 +10,7 @@ An RAG_chatbot service built using Python, FastAPI, Ollama, and LangSmith.
        [ FastAPI Endpoint / Trigger ] 
               │
               ▼
-       [ Caching Layer (In-Memory TTLCache) ] ──(Hit)──► [ Return Cached Summary ]
-              │
-             (Miss)
-              ▼
        [ Research Agent (LangGraph / LangChain) ]
-              ├── Web Search (Tavily Search API)
               └── Local Ollama API (Llama 3.2 / Mistral / Qwen)
               │
               └── LangSmith Dashboard (Observability & Tracing)
