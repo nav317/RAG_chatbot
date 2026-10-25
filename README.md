@@ -1,6 +1,6 @@
-# Automated Research Agent Service
+# RAG_chatbot
 
-An enterprise-grade local research automation pipeline built using Python, FastAPI, Ollama, and LangSmith.
+An RAG_chatbot service built using Python, FastAPI, Ollama, and LangSmith.
 
 
 ---
